@@ -32,6 +32,11 @@
 .appointment > div { display: grid; }
 .appointment > div small { color: #76757a; }
 .appointment > button { border: 0; background: transparent; cursor: not-allowed; }
+.appointment-actions-trigger { border: 0; background: transparent; cursor: pointer; min-width: 32px; min-height: 32px; }
+.appointment-action-menu { position: fixed; z-index: 1000; width: 220px; display: grid; padding: 6px; background: #fff; border: 1px solid #dedcd8; border-radius: 8px; box-shadow: 0 12px 32px rgba(29,28,32,.16); }
+.appointment-action-menu button { border: 0; background: transparent; text-align: left; min-height: 36px; padding: 8px 10px; border-radius: 5px; cursor: pointer; }
+.appointment-action-menu button:hover:not([aria-disabled="true"]), .appointment-action-menu button:focus-visible { background: #f4f3f1; outline: 2px solid #e85d1f; outline-offset: -2px; }
+.appointment-action-menu button[aria-disabled="true"] { color: #76757a; cursor: not-allowed; opacity: .65; }
 .status { border-radius: 999px; padding: 4px 8px; font-size: 12px; background: #efefef; }
 .status-confirmed { background: #dff2e6; }
 .status-awaiting_confirmation { background: #fff0df; }

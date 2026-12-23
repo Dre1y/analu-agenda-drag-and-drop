@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MockAgendaRepository } from '@/services'
+import AppointmentActionMenu from '@/components/AppointmentActionMenu'
 import type { Appointment, Professional } from '@/domain/types'
 import { AppointmentStatus } from '@/domain/types'
 import './App.css'
@@ -92,6 +93,7 @@ function App() {
   const [search, setSearch] = useState('')
   const [professionalFilter, setProfessionalFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -210,7 +212,11 @@ function App() {
                 <time>{businessTimeFromInstant(appointment.scheduledAt)}</time>
                 <div><strong>{appointment.patientName}</strong><small>{professional?.name}</small></div>
                 <span className={`status status-${appointment.status.toLowerCase()}`}>{statusLabels[appointment.status]}</span>
-                <button type="button" aria-label={`Ações para ${appointment.patientName}`} disabled title="Menu de ações disponível na próxima etapa">•••</button>
+                <AppointmentActionMenu
+                  appointment={appointment}
+                  open={openMenuId === appointment.id}
+                  onOpenChange={(open) => setOpenMenuId(open ? appointment.id : null)}
+                />
               </article>
             )
           })}
