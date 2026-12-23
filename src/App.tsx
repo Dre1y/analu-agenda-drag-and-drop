@@ -1,121 +1,222 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useMemo, useState } from 'react'
+import { MockAgendaRepository } from '@/services'
+import type { Appointment, Professional } from '@/domain/types'
+import { AppointmentStatus } from '@/domain/types'
 import './App.css'
 
+const repository = new MockAgendaRepository({ latencyMs: 250 })
+
+const statusLabels: Record<AppointmentStatus, string> = {
+  AWAITING_CONFIRMATION: 'Aguardando confirmação',
+  CONFIRMED: 'Confirmada',
+  COMPLETED: 'Realizada',
+  CANCELED: 'Cancelada',
+  NO_SHOW: 'Não compareceu',
+}
+
+const statusOptions = [
+  ['ALL', 'Todos'],
+  [AppointmentStatus.AWAITING_CONFIRMATION, 'Aguardando confirmação'],
+  [AppointmentStatus.CONFIRMED, 'Confirmadas'],
+  [AppointmentStatus.COMPLETED, 'Realizadas'],
+  [AppointmentStatus.CANCELED, 'Canceladas'],
+  [AppointmentStatus.NO_SHOW, 'Não compareceu'],
+] as const
+
+function dateInBusinessZone(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  const value = (type: string) => parts.find((part) => part.type === type)?.value
+  return `${value('year')}-${value('month')}-${value('day')}`
+}
+
+function parseCivilDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day))
+}
+
+function civilAddDays(value: string, amount: number): string {
+  const date = parseCivilDate(value)
+  date.setUTCDate(date.getUTCDate() + amount)
+  return date.toISOString().slice(0, 10)
+}
+
+function startOfWeek(value: string): string {
+  const day = parseCivilDate(value).getUTCDay()
+  const offset = day === 0 ? -6 : 1 - day
+  return civilAddDays(value, offset)
+}
+
+function businessDateFromInstant(value: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(value))
+  const valueFor = (type: string) => parts.find((part) => part.type === type)?.value
+  return `${valueFor('year')}-${valueFor('month')}-${valueFor('day')}`
+}
+
+function businessTimeFromInstant(value: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(value))
+}
+
+function normalize(value: string): string {
+  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+}
+
+function formatWeekRange(start: string): string {
+  const end = civilAddDays(start, 6)
+  const formatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return `${formatter.format(parseCivilDate(start))} a ${formatter.format(parseCivilDate(end))}`
+}
+
 function App() {
-  const [count, setCount] = useState(0)
+  const today = dateInBusinessZone()
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(today))
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [professionals, setProfessionals] = useState<Professional[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [professionalFilter, setProfessionalFilter] = useState('ALL')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+
+  useEffect(() => {
+    let active = true
+    Promise.all([repository.listAppointments(), repository.listProfessionals()])
+      .then(([items, people]) => {
+        if (!active) return
+        setAppointments(items)
+        setProfessionals(people)
+      })
+      .catch(() => {
+        if (active) setError('Não foi possível carregar a agenda.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  const appointmentsByDate = useMemo(() => {
+    const map = new Map<string, Appointment[]>()
+    appointments.forEach((appointment) => {
+      const date = businessDateFromInstant(appointment.scheduledAt)
+      map.set(date, [...(map.get(date) ?? []), appointment])
+    })
+    return map
+  }, [appointments])
+
+  const visibleAppointments = useMemo(() => appointments
+    .filter((appointment) => businessDateFromInstant(appointment.scheduledAt) === selectedDate)
+    .filter((appointment) => professionalFilter === 'ALL' || appointment.professionalId === professionalFilter)
+    .filter((appointment) => statusFilter === 'ALL' || appointment.status === statusFilter)
+    .filter((appointment) => normalize(appointment.patientName).includes(normalize(search)))
+    .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)), [appointments, selectedDate, professionalFilter, statusFilter, search])
+
+  const days = Array.from({ length: 7 }, (_, index) => civilAddDays(weekStart, index))
+
+  function moveWeek(amount: number) {
+    setWeekStart((current) => civilAddDays(current, amount * 7))
+  }
+
+  function goToday() {
+    const current = dateInBusinessZone()
+    setWeekStart(startOfWeek(current))
+    setSelectedDate(current)
+  }
+
+  if (loading) return <main className="agenda-state">Carregando agenda…</main>
+  if (error) return (
+    <main className="agenda-state">
+      <p>{error}</p>
+      <button type="button" onClick={() => window.location.reload()}>Tentar novamente</button>
+    </main>
+  )
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="/" aria-label="Analu, início"><span className="brand-mark" />analu</a>
+        <nav aria-label="Navegação principal">
+          <a className="nav-item active" href="#agenda" aria-current="page">Agenda</a>
+          <a className="nav-item" href="#pacientes">Pacientes</a>
+          <a className="nav-item" href="#profissionais">Profissionais</a>
+          <a className="nav-item" href="#configuracoes">Configurações</a>
+        </nav>
+        <div className="profile"><span>CS</span><div><strong>Clínica Saúde Plena</strong><small>Recepção</small></div></div>
+      </aside>
 
-      <div className="ticks"></div>
+      <main id="agenda" className="agenda">
+        <header className="agenda-header">
+          <div><h1>Agenda</h1><p>Gerencie os atendimentos da semana.</p></div>
+          <div className="week-navigation">
+            <span>{formatWeekRange(weekStart)}</span>
+            <button type="button" onClick={() => moveWeek(-1)} aria-label="Semana anterior">‹</button>
+            <button type="button" onClick={goToday}>Hoje</button>
+            <button type="button" onClick={() => moveWeek(1)} aria-label="Próxima semana">›</button>
+          </div>
+        </header>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        <section className="week-strip" aria-label="Dias da semana">
+          {days.map((day) => {
+            const date = parseCivilDate(day)
+            const count = appointmentsByDate.get(day)?.length ?? 0
+            return (
+              <button
+                type="button"
+                key={day}
+                className={`day-card ${selectedDate === day ? 'selected' : ''}`}
+                onClick={() => setSelectedDate(day)}
+                aria-pressed={selectedDate === day}
+              >
+                <span>{new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' }).format(date).replace('.', '')}</span>
+                <strong>{date.getUTCDate()}</strong>
+                <small>{count} {count === 1 ? 'consulta' : 'consultas'}</small>
+              </button>
+            )
+          })}
+        </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+        <section className="filters" aria-label="Filtros da agenda">
+          <label><span>Buscar paciente</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nome do paciente..." /></label>
+          <label><span>Profissional</span><select value={professionalFilter} onChange={(event) => setProfessionalFilter(event.target.value)}><option value="ALL">Todos</option>{professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.name}</option>)}</select></label>
+          <label><span>Status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        </section>
+
+        <section className="appointments" aria-labelledby="selected-day-title">
+          <h2 id="selected-day-title">
+            {new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(parseCivilDate(selectedDate))}
+            <small>{visibleAppointments.length} {visibleAppointments.length === 1 ? 'consulta' : 'consultas'}</small>
+          </h2>
+          {visibleAppointments.length === 0 ? (
+            <p className="empty">Nenhuma consulta encontrada para os filtros selecionados.</p>
+          ) : visibleAppointments.map((appointment) => {
+            const professional = professionals.find((item) => item.id === appointment.professionalId)
+            return (
+              <article className="appointment" key={appointment.id}>
+                <time>{businessTimeFromInstant(appointment.scheduledAt)}</time>
+                <div><strong>{appointment.patientName}</strong><small>{professional?.name}</small></div>
+                <span className={`status status-${appointment.status.toLowerCase()}`}>{statusLabels[appointment.status]}</span>
+                <button type="button" aria-label={`Ações para ${appointment.patientName}`} disabled title="Menu de ações disponível na próxima etapa">•••</button>
+              </article>
+            )
+          })}
+        </section>
+      </main>
+    </div>
   )
 }
 
