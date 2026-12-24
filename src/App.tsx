@@ -10,6 +10,7 @@ import type { Appointment, Professional } from '@/domain/types'
 import './App.css'
 
 const repository = new MockAgendaRepository({ latencyMs: 250 })
+const initialMutationFailures = Number(new URLSearchParams(window.location.search).get('failNextMutation') ?? '0')
 
 const statusLabels: Record<AppointmentStatus, string> = {
   AWAITING_CONFIRMATION: 'Aguardando confirmação',
@@ -159,6 +160,7 @@ function App() {
   const mobileFiltersRef = useRef<HTMLDialogElement>(null)
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null)
   const mobileFiltersTriggerRef = useRef<HTMLButtonElement>(null)
+  const mutationFailureConfigured = useRef(false)
   const ignoreNextUrlSync = useRef(false)
 
   useEffect(() => {
@@ -323,6 +325,12 @@ function App() {
         if (!active) return
         setAppointments(items)
         setProfessionals(people)
+        if (!mutationFailureConfigured.current) {
+          if (Number.isInteger(initialMutationFailures) && initialMutationFailures > 0) {
+            repository.configureFailures(initialMutationFailures)
+            mutationFailureConfigured.current = true
+          }
+        }
         setProfessionalFilter((current) =>
           current === 'ALL' || people.some((professional) => professional.id === current)
             ? current
@@ -685,6 +693,12 @@ function App() {
           professionals={professionals}
           repository={repository}
           onClose={() => setRescheduleAppointment(null)}
+          onOptimisticChange={(updated) => {
+            setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item))
+          }}
+          onRollback={(previous) => {
+            setAppointments((current) => current.map((item) => item.id === previous.id ? previous : item))
+          }}
           onSuccess={(updated) => {
             setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item))
             setRescheduleAppointment(null)

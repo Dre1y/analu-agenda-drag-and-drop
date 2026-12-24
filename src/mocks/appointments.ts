@@ -28,7 +28,7 @@ const times = ['08:30', '10:00', '11:30', '14:00', '15:30', '17:00']
 const contexts = ['Primeira consulta', 'Retorno', 'Teleconsulta', 'Presencial', 'Acompanhamento']
 
 export const mockAppointments: Appointment[] = Array.from({ length: 36 }, (_, index) => {
-  const date = dates[Math.floor(index / times.length)]
+  const date = index === 30 ? '2026-12-28' : dates[Math.floor(index / times.length)]
   const time = times[index % times.length]
   return {
     id: `appointment-${String(index + 1).padStart(2, '0')}`,

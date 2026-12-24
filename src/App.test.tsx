@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/services', () => ({
   MockAgendaRepository: class {
+    failuresRemaining = 0
+    configureFailures(count: number) {
+      this.failuresRemaining = count
+    }
     async listAppointments() {
       const parts = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Sao_Paulo',
@@ -37,6 +41,27 @@ vi.mock('@/services', () => ({
         { id: 'ana-martins', name: 'Dra. Ana Martins' },
         { id: 'carlos-oliveira', name: 'Dr. Carlos Oliveira' },
       ]
+    }
+    async updateAppointment(id: string, update: Record<string, unknown>) {
+      if (this.failuresRemaining > 0) {
+        this.failuresRemaining -= 1
+        throw new Error('Falha simulada.')
+      }
+      const today = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date())
+      return {
+        id,
+        patientName: id === 'appointment-1' ? 'Alice Fictícia' : 'Bruno Exemplo',
+        professionalId: id === 'appointment-1' ? 'ana-martins' : 'carlos-oliveira',
+        scheduledAt: `${today}T${id === 'appointment-1' ? '10:00' : '11:00'}:00-03:00`,
+        duration: 60,
+        status: 'AWAITING_CONFIRMATION',
+        ...update,
+      }
     }
   },
 }))

@@ -176,3 +176,53 @@ test('switches to the weekly calendar view', async ({ page }) => {
   await page.getByRole('button', { name: 'Lista', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Calendário semanal' })).toHaveCount(0)
 })
+
+test('keyboard actions: confirm, reschedule and cancel', async ({ page }) => {
+  await page.goto('/?week=2026-12-28&date=2026-12-28')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+
+  const confirmTrigger = page.getByRole('button', { name: 'Ações para Bruno Exemplo' })
+  await confirmTrigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Enter')
+  await expect(confirmTrigger).toBeFocused()
+
+  const rescheduleTrigger = page.getByRole('button', { name: 'Ações para Alice Fictícia' })
+  await rescheduleTrigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Remarcar consulta' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await rescheduleTrigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Cancelar consulta?' })).toBeVisible()
+  await page.keyboard.press('Escape')
+})
+
+test('calendar drag detects conflict', async ({ page }) => {
+  await page.goto('/?week=2026-12-28&date=2026-12-28')
+  await page.getByRole('button', { name: 'Calendário', exact: true }).click()
+
+  const alice = page.locator('.calendar-appointment').filter({ hasText: 'Alice Fictícia' }).first()
+  await alice.dragTo(page.locator('.calendar-slot').first())
+  await expect(page.getByRole('status')).toContainText(/já possui uma consulta|não foi possível/i)
+})
+
+test('calendar drag rolls back when mutation fails', async ({ page }) => {
+  await page.goto('/?week=2026-12-28&date=2026-12-28&failNextMutation=1')
+  await page.getByRole('button', { name: 'Calendário', exact: true }).click()
+
+  const alice = page.locator('.calendar-appointment').filter({ hasText: 'Alice Fictícia' }).first()
+  const destination = page.locator('.calendar-slot').nth(8)
+  await alice.dragTo(destination)
+
+  await expect(page.locator('.calendar-appointment').filter({ hasText: 'Alice Fictícia' })).toHaveCount(1)
+  await expect(page.getByRole('status')).toContainText(/Falha|falha|não foi possível/i)
+})

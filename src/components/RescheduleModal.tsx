@@ -10,6 +10,8 @@ interface Props {
   repository: AgendaRepository
   onClose: () => void
   onSuccess: (appointment: Appointment) => void
+  onOptimisticChange?: (appointment: Appointment) => void
+  onRollback?: (appointment: Appointment) => void
 }
 
 const availableTimes = ['08:30', '10:00', '11:30', '14:00', '15:30', '17:00']
@@ -32,6 +34,8 @@ export default function RescheduleModal({
   repository,
   onClose,
   onSuccess,
+  onOptimisticChange,
+  onRollback,
 }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [professionalId, setProfessionalId] = useState(appointment.professionalId)
@@ -74,6 +78,13 @@ export default function RescheduleModal({
     }
     setSubmitting(true)
     setError('')
+    const optimistic = {
+      ...appointment,
+      professionalId,
+      scheduledAt: `${date}T${time}:00-03:00`,
+      notes,
+    }
+    onOptimisticChange?.(optimistic)
     try {
       const updated = await repository.updateAppointment(appointment.id, {
         professionalId,
@@ -83,6 +94,7 @@ export default function RescheduleModal({
       setSuccess('Consulta remarcada.')
       onSuccess(updated)
     } catch (cause) {
+      onRollback?.(appointment)
       setError(cause instanceof Error ? cause.message : 'Não foi possível remarcar.')
     } finally {
       setSubmitting(false)

@@ -71,4 +71,35 @@ describe('RescheduleModal', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Consulta remarcada.')
     expect(onSuccess).toHaveBeenCalledWith(updated)
   })
+
+  it('reports optimistic change and rolls back when repository fails', async () => {
+    const onOptimisticChange = vi.fn()
+    const onRollback = vi.fn()
+    const repository = {
+      listAppointments: vi.fn(),
+      listProfessionals: vi.fn(),
+      updateAppointment: vi.fn().mockRejectedValue(new Error('Falha simulada.')),
+    }
+    render(
+      <RescheduleModal
+        appointment={appointment}
+        appointments={[appointment]}
+        professionals={professionals}
+        repository={repository}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        onOptimisticChange={onOptimisticChange}
+        onRollback={onRollback}
+      />,
+    )
+
+    await userEvent.clear(screen.getByLabelText('Nova data'))
+    await userEvent.type(screen.getByLabelText('Nova data'), '2026-12-24')
+    await userEvent.click(screen.getByRole('button', { name: '10:00' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar remarcação' }))
+
+    expect(onOptimisticChange).toHaveBeenCalled()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha simulada.')
+    expect(onRollback).toHaveBeenCalledWith(appointment)
+  })
 })
