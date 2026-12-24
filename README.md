@@ -1,46 +1,42 @@
 # Analu — Agenda com drag and drop
 
-Aplicação React/TypeScript da agenda semanal da Analu, desenvolvida para o desafio técnico "Agenda com drag and drop". A interface permite navegar pelas semanas, consultar e filtrar atendimentos, executar ações sobre consultas e remarcar compromissos por modal ou arrastar e soltar.
+Aplicação React/TypeScript desenvolvida para o desafio técnico "Agenda com drag and drop". O projeto apresenta uma agenda semanal, filtros, regras de disponibilidade das ações, modais de remarcação e cancelamento, layout responsivo e recursos adicionais.
 
-## Stack
+## Tecnologias
 
 - React 19 e React DOM
 - TypeScript 6
 - Vite 8
-- React Router DOM
 - Vitest e Testing Library
 - Playwright
 - ESLint
-- `date-fns` e `date-fns-tz` para utilitários de data
-
-React, TypeScript e Vite foram mantidos da base aprovada para o projeto. Playwright cobre os fluxos E2E e Vitest/Testing Library cobrem domínio e componentes.
+- `date-fns` e `date-fns-tz`
 
 ## Funcionalidades
 
-### Implementadas
-
-- Agenda semanal com navegação anterior/próxima e ação Hoje.
-- Seleção dos sete dias da semana e contagem de consultas por dia.
-- Lista cronológica das consultas do dia selecionado.
-- Busca por paciente com normalização de maiúsculas/minúsculas e acentos.
-- Filtros de profissional e status.
-- Menu próprio de ações, implementado sem biblioteca pronta de dropdown/menu.
-- Navegação por teclado do menu, estados desabilitados, Escape e retorno de foco.
-- Modal de remarcação e diálogo de cancelamento.
+- Navegação semanal e botão "Hoje".
+- Faixa com sete dias, contagem de consultas e seleção do dia.
+- Lista cronológica das consultas do dia.
+- Busca por paciente.
+- Filtros por profissional e status.
+- Menu próprio de ações, sem biblioteca pronta de dropdown ou menu.
+- Itens desabilitados sempre visíveis no menu.
+- Modais de remarcação e cancelamento.
 - Estados de carregamento, vazio, erro e feedback.
-- Layout responsivo para desktop e mobile.
-- Navegação mobile/drawer e painel mobile de filtros.
-- API/serviço mock assíncrono com latência e falhas configuráveis.
-- Drag and drop nativo para remarcar consultas, com indicação de destinos e alternativa por modal.
-- Atualização otimista e rollback no fluxo de drag and drop.
+- Layout para desktop e dispositivos móveis.
+- Navegação móvel e painel móvel de filtros.
+- API e serviço mock com latência e falhas configuráveis.
+- Drag and drop nativo.
+- Alternância entre as visualizações "Lista" e "Calendário semanal".
+- Sincronização da semana, do dia selecionado e dos filtros com a URL.
+- Mutations otimistas para algumas atualizações de status e cancelamentos, com reversão em caso de falha.
 
-### Não validados nesta entrega
+## Funcionalidades com validação limitada
 
-- Cobertura E2E completa de todos os fluxos descritos em C11.
-- Testes Playwright específicos de drag and drop.
-- Auditoria automatizada completa de acessibilidade.
-
-Drag and drop é um bônus e não substitui os fluxos principais de remarcação.
+- O calendário semanal foi implementado e possui teste de alternância e quantidade de slots.
+- O drag and drop não possui validação E2E completa no calendário.
+- A auditoria automatizada completa de acessibilidade não foi consolidada.
+- Remarcação, cancelamento e drag and drop não possuem cobertura E2E completa nesta entrega.
 
 ## Como executar
 
@@ -51,68 +47,78 @@ npm install
 npm run dev
 ```
 
-A aplicação será servida pelo Vite no endereço informado no terminal.
-
-## Comandos
+## Comandos disponíveis
 
 ```bash
-npm run dev          # desenvolvimento
-npm run build        # typecheck e build de produção
-npm run typecheck    # typecheck
-npm run lint         # ESLint
-npm test             # testes unitários
-npm run test:e2e     # Playwright
-npm run test:e2e -- --reporter=line
-npm run preview      # preview do build
+npm run dev
+npm run build
+npm run typecheck
+npm run lint
+npm test
+npm run test:e2e
+npm run preview
 ```
 
-Na primeira execução do Playwright em uma máquina nova:
+Na primeira execução do Playwright em uma nova máquina:
 
 ```bash
 npx playwright install chromium
 npm run test:e2e
 ```
 
-Os testes Playwright estão em `e2e/`.
-
-## Arquitetura e estrutura
+## Arquitetura
 
 ```text
 src/
-  components/       componentes de interface e seus testes
-  domain/           tipos, regras puras e utilitários de tempo
-  mocks/            profissionais e consultas fictícias
-  services/         contrato do repositório e implementação mock
-  test/             setup de testes
-  App.tsx           composição da agenda
-  App.css           estilos da aplicação
-e2e/                testes Playwright
-design/             referências visuais fora do bundle da aplicação
+  components/       Interface e testes de componentes
+  domain/           Tipos, regras puras e utilitários de tempo
+  mocks/            Dados fictícios
+  services/         Contrato e implementação mock
+  test/             Configuração dos testes
+  App.tsx           Composição da agenda
+  App.css           Estilos
+e2e/                Testes Playwright
+design/             Referências visuais
 ```
 
-Regras de disponibilidade não ficam em componentes: elas são consultadas pela camada de domínio em `src/domain/actions.ts`. Componentes não acessam diretamente os arrays de mocks; o uso principal ocorre através do repositório.
+As regras de disponibilidade ficam em `src/domain/actions.ts`, não em componentes JSX.
 
 ## Regras das ações
 
-Considerando o instante atual:
-
-- **Confirmar:** somente `AWAITING_CONFIRMATION` e consulta futura.
-- **Remarcar:** todos os status exceto `CANCELED` e `COMPLETED`.
-- **Cancelar:** todos os status exceto `CANCELED` e `COMPLETED`.
-- **Marcar realizada:** horário passado e status `AWAITING_CONFIRMATION` ou `CONFIRMED`.
+- **Confirmar:** status `AWAITING_CONFIRMATION` e horário futuro.
+- **Remarcar:** status diferente de `CANCELED` e `COMPLETED`.
+- **Cancelar:** status diferente de `CANCELED` e `COMPLETED`.
+- **Realizada:** horário passado e status `AWAITING_CONFIRMATION` ou `CONFIRMED`.
 - **Não compareceu:** horário passado e status `AWAITING_CONFIRMATION` ou `CONFIRMED`.
 
-No limite temporal exato (`scheduledAt === now`), a consulta não é considerada futura nem passada. Ações dependentes desse instante ficam desabilitadas.
+No instante exato em que `scheduledAt === now`, a consulta não é considerada futura nem passada. As ações dependentes desse instante ficam desabilitadas.
 
-## Datas e fuso horário
+## Fuso horário
 
-A agenda usa o fuso de negócio `America/Sao_Paulo`, inclusive independentemente do fuso do navegador. Datas civis são tratadas separadamente de instantes UTC/ISO. O projeto evita parsing local ambíguo para combinações como data civil e horário.
+A agenda usa `America/Sao_Paulo` como fuso de negócio. A aplicação separa a data civil da agenda do instante representado pelas strings ISO.
 
-Os dados mock usam horários no formato ISO com deslocamento `-03:00`. Consultas exibidas são convertidas para o fuso de negócio ao obter data e hora.
+Os dados mock usam horários ISO com deslocamento `-03:00`. No Playwright, o navegador é configurado com `America/Los_Angeles` em um teste que verifica a data civil de São Paulo.
 
-## Serviço/API fake
+## Estado na URL
 
-`MockAgendaRepository` implementa listagem de consultas, listagem de profissionais e atualização de consultas de modo assíncrono.
+O estado da agenda pode ser restaurado pelos parâmetros:
+
+- `week`
+- `date`
+- `professional`
+- `status`
+- `search`
+
+Datas e status inválidos recebem valores padrão seguros. As alterações são sincronizadas com o histórico do navegador.
+
+## API mock
+
+`MockAgendaRepository` fornece listagens e atualizações assíncronas. Ele aceita:
+
+- `latencyMs`;
+- `failureRate`;
+- `failNextRequests`;
+- `reset()`.
 
 Exemplo:
 
@@ -122,69 +128,66 @@ const repository = new MockAgendaRepository({
   failureRate: 0,
 })
 
-repository.configureFailures(1) // próxima requisição falha
+repository.configureFailures(1)
 ```
 
-Opções:
+## Menu de ações
 
-- `latencyMs`: atraso artificial centralizado.
-- `failureRate`: probabilidade aleatória de falha.
-- `failNextRequests`: quantidade de próximas requências que falharão.
-- `reset()`: restaura o estado dos dados mock.
+O menu foi implementado no projeto sem Radix, shadcn, Headless UI ou biblioteca equivalente.
 
-O repositório valida ações e transições antes de persistir em memória.
+Comportamentos implementados:
 
-## Acessibilidade
-
-O menu de ações foi implementado especificamente para este projeto, sem Radix, shadcn, Headless UI ou bibliotecas equivalentes de dropdown/menu.
-
-Comportamentos implementados incluem:
-
-- acionador com `aria-haspopup`, `aria-expanded` e nome contextualizado;
 - abertura por clique, Enter e Espaço;
-- Escape fecha e restaura o foco;
+- fechamento por Escape;
+- retorno de foco ao acionador;
 - navegação por setas entre itens habilitados;
-- itens indisponíveis visíveis e marcados com `aria-disabled`;
+- itens desabilitados visíveis com `aria-disabled`;
 - fechamento por clique fora;
-- posicionamento recalculado em resize/scroll;
-- modais nativos com foco e fechamento por Escape conforme cada fluxo;
-- áreas de toque e layout adaptado no mobile.
+- reposicionamento em redimensionamento e rolagem da página.
 
-Os limites desta implementação devem ser considerados em C11: a auditoria automatizada completa e todos os fluxos E2E solicitados ainda não estão consolidados nesta entrega.
+O fluxo de Tab e o comportamento em todas as bordas da viewport ainda precisam de cobertura Playwright mais ampla.
 
-## Drag and drop
+## Drag and drop e calendário
 
-A implementação utiliza os eventos nativos de arrastar e soltar do HTML. Consultas canceladas ou realizadas não são arrastáveis. Destinos conflitantes ou inválidos recebem indicação visual.
+O projeto possui drag and drop nativo sobre a faixa semanal e os cards, além de uma visualização de calendário semanal com slots por dia e horário.
 
-O repositório mock revalida conflito de profissional/horário antes de persistir. Na interface, a atualização é otimista e reverte em caso de falha. O modal de remarcação continua disponível como alternativa acessível.
+O repositório revalida conflitos de profissional e horário. Consultas canceladas ou realizadas não podem ser arrastadas. O modal de remarcação continua disponível como alternativa.
 
-Não foram adicionadas dependências específicas de drag and drop.
+O drag and drop é um recurso adicional e não substitui os fluxos principais.
 
 ## Dados e segurança
 
-- Os dados são fictícios e não representam pessoas reais.
-- Nenhum segredo ou token foi utilizado nesta aplicação.
-- Antes de publicar, mantenha a revisão final de dados pessoais e arquivos sensíveis.
+- Os dados são fictícios.
+- Não há backend real.
+- As atualizações existem apenas enquanto o repositório mock estiver ativo.
+- Nenhum segredo ou token foi utilizado pela aplicação.
 
 ## Limitações conhecidas
 
-- Não há backend real; os dados são mantidos em memória pelo repositório mock.
-- Atualizações podem reiniciar ao recarregar ou recriar o repositório.
-- O painel mobile de filtros não substitui o fluxo desktop de filtros em todos os contextos de teste.
-- Playwright pode exigir `npx playwright install chromium` em ambientes novos.
-- Drag and drop tem validação básica de conflito e não substitui regras completas de disponibilidade de agenda.
+- Não há backend persistente.
+- A remarcação otimista não está consolidada no modal.
+- O drag and drop no calendário não possui teste E2E completo.
+- A auditoria automatizada completa de acessibilidade não está consolidada.
+- O Playwright exige que o Chromium esteja instalado em ambientes novos.
+- A fidelidade visual pixel a pixel depende de validação no navegador.
 
-## Checklist de conformidade
+## Checklist
 
 - [x] Agenda semanal e navegação.
-- [x] Dias, datas e contagem de consultas.
-- [x] Seleção de dia e lista cronológica.
+- [x] Sete dias e contagens.
 - [x] Filtros e busca.
-- [x] Pelo menos 2 profissionais e 30 consultas fictícias.
-- [x] Menu próprio e acessível.
+- [x] Pelo menos 30 consultas fictícias e 2 profissionais.
+- [x] Menu próprio.
+- [x] Regras do domínio cobertas por testes unitários.
 - [x] Modal de remarcação.
-- [x] Confirmação de cancelamento e ações de status.
-- [x] Estados vazios/loading/erro.
-- [x] Responsividade mobile.
-- [x] Fuso de negócio `America/Sao_Paulo`.
-- [x] Drag and drop bônus.
+- [x] Confirmação de cancelamento.
+- [x] Estados vazio, carregamento, erro e feedback.
+- [x] Responsividade para dispositivos móveis.
+- [x] Estado na URL.
+- [x] Fuso de negócio.
+- [x] Drag and drop como recurso adicional.
+- [x] Visualização de calendário semanal.
+- [ ] Cobertura E2E completa de todas as ações.
+- [ ] Auditoria completa de acessibilidade.
+- [ ] Drag and drop E2E completo no calendário.
+- [ ] Capturas de tela atualizadas da aplicação.
