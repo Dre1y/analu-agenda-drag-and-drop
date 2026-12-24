@@ -151,6 +151,7 @@ function App() {
   const [dragOverDate, setDragOverDate] = useState<string | null>(null)
   const [draggingInvalid, setDraggingInvalid] = useState(false)
   const [dragSubmittingId, setDragSubmittingId] = useState<string | null>(null)
+  const [mutatingIds, setMutatingIds] = useState<Set<string>>(new Set())
   const mobileNavigationRef = useRef<HTMLDialogElement>(null)
   const mobileFiltersRef = useRef<HTMLDialogElement>(null)
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null)
@@ -362,28 +363,52 @@ function App() {
   }
 
   async function updateStatus(appointment: Appointment, status: AppointmentStatus, successMessage: string) {
+    if (mutatingIds.has(appointment.id)) return
+    setMutatingIds((current) => new Set(current).add(appointment.id))
+    setAppointments((current) => current.map((item) =>
+      item.id === appointment.id ? { ...item, status } : item,
+    ))
     try {
       const updated = await repository.updateAppointment(appointment.id, { status })
       setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item))
       setFeedback(successMessage)
     } catch (cause) {
+      setAppointments((current) => current.map((item) => item.id === appointment.id ? appointment : item))
       setFeedback(cause instanceof Error ? cause.message : 'Não foi possível atualizar a consulta.')
+    } finally {
+      setMutatingIds((current) => {
+        const next = new Set(current)
+        next.delete(appointment.id)
+        return next
+      })
     }
   }
 
   async function confirmCancel() {
     if (!cancelAppointment || cancelSubmitting) return
+    if (mutatingIds.has(cancelAppointment.id)) return
     setCancelSubmitting(true)
+    setMutatingIds((current) => new Set(current).add(cancelAppointment.id))
     setCancelError('')
+    const previous = cancelAppointment
+    setAppointments((current) => current.map((item) =>
+      item.id === previous.id ? { ...item, status: AppointmentStatus.CANCELED } : item,
+    ))
     try {
-      const updated = await repository.updateAppointment(cancelAppointment.id, { status: AppointmentStatus.CANCELED })
+      const updated = await repository.updateAppointment(previous.id, { status: AppointmentStatus.CANCELED })
       setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item))
       setCancelAppointment(null)
       setFeedback('Consulta cancelada.')
     } catch (cause) {
+      setAppointments((current) => current.map((item) => item.id === previous.id ? previous : item))
       setCancelError(cause instanceof Error ? cause.message : 'Não foi possível cancelar a consulta.')
     } finally {
       setCancelSubmitting(false)
+      setMutatingIds((current) => {
+        const next = new Set(current)
+        next.delete(previous.id)
+        return next
+      })
     }
   }
 
