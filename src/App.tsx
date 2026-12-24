@@ -92,17 +92,53 @@ function formatWeekRange(start: string): string {
   return `${shortFormatter.format(startDate)} a ${shortFormatter.format(endDate)} de ${endDate.getUTCFullYear()}`
 }
 
+function isCivilDate(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day
+}
+
+const statusFilterValues = new Set<string>(['ALL', ...Object.values(AppointmentStatus)])
+
+function initialUrlState(today: string) {
+  const params = new URLSearchParams(window.location.search)
+  const weekParam = params.get('week')
+  const dateParam = params.get('date')
+  const week = isCivilDate(weekParam) ? startOfWeek(weekParam) : null
+  const date = isCivilDate(dateParam) ? dateParam : null
+  const resolvedWeek = week ?? (date ? startOfWeek(date) : startOfWeek(today))
+  const resolvedDate = date && date >= resolvedWeek && date <= civilAddDays(resolvedWeek, 6)
+    ? date
+    : (!weekParam && !dateParam && today >= resolvedWeek && today <= civilAddDays(resolvedWeek, 6))
+      ? today
+      : resolvedWeek
+  const professional = params.get('professional') || 'ALL'
+  const statusParam = params.get('status') || 'ALL'
+  const status = statusFilterValues.has(statusParam) ? statusParam : 'ALL'
+  return {
+    weekStart: resolvedWeek,
+    selectedDate: resolvedDate,
+    professionalFilter: professional,
+    statusFilter: status,
+    search: params.get('search') || '',
+  }
+}
+
 function App() {
   const today = dateInBusinessZone()
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(today))
-  const [selectedDate, setSelectedDate] = useState(today)
+  const initialState = useMemo(() => initialUrlState(today), [today])
+  const [weekStart, setWeekStart] = useState(initialState.weekStart)
+  const [selectedDate, setSelectedDate] = useState(initialState.selectedDate)
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [professionals, setProfessionals] = useState<Professional[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [professionalFilter, setProfessionalFilter] = useState('ALL')
-  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [professionalFilter, setProfessionalFilter] = useState(initialState.professionalFilter)
+  const [statusFilter, setStatusFilter] = useState(initialState.statusFilter)
+  const [search, setSearch] = useState(initialState.search)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [rescheduleAppointment, setRescheduleAppointment] = useState<Appointment | null>(null)
   const [cancelAppointment, setCancelAppointment] = useState<Appointment | null>(null)
@@ -119,6 +155,47 @@ function App() {
   const mobileFiltersRef = useRef<HTMLDialogElement>(null)
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null)
   const mobileFiltersTriggerRef = useRef<HTMLButtonElement>(null)
+  const ignoreNextUrlSync = useRef(false)
+
+  useEffect(() => {
+    function restoreUrlState() {
+      const state = initialUrlState(today)
+      ignoreNextUrlSync.current = true
+      setWeekStart(state.weekStart)
+      setSelectedDate(state.selectedDate)
+      setProfessionalFilter(state.professionalFilter)
+      setStatusFilter(state.statusFilter)
+      setSearch(state.search)
+    }
+    window.addEventListener('popstate', restoreUrlState)
+    return () => window.removeEventListener('popstate', restoreUrlState)
+  }, [today])
+
+  useEffect(() => {
+    if (ignoreNextUrlSync.current) {
+      ignoreNextUrlSync.current = false
+      const params = new URLSearchParams(window.location.search)
+      params.set('week', weekStart)
+      params.set('date', selectedDate)
+      params.set('professional', professionalFilter)
+      params.set('status', statusFilter)
+      if (search) params.set('search', search)
+      else params.delete('search')
+      window.history.replaceState(null, '', `${window.location.pathname}?${params}${window.location.hash}`)
+      return
+    }
+
+    const params = new URLSearchParams()
+    params.set('week', weekStart)
+    params.set('date', selectedDate)
+    params.set('professional', professionalFilter)
+    params.set('status', statusFilter)
+    if (search) params.set('search', search)
+    const nextUrl = `${window.location.pathname}?${params}${window.location.hash}`
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
+      window.history.pushState(null, '', nextUrl)
+    }
+  }, [weekStart, selectedDate, professionalFilter, statusFilter, search])
 
   useEffect(() => {
     if (mobileNavigationOpen) mobileNavigationRef.current?.showModal()
@@ -229,6 +306,11 @@ function App() {
         if (!active) return
         setAppointments(items)
         setProfessionals(people)
+        setProfessionalFilter((current) =>
+          current === 'ALL' || people.some((professional) => professional.id === current)
+            ? current
+            : 'ALL',
+        )
       })
       .catch(() => {
         if (active) setError('Não foi possível carregar a agenda.')

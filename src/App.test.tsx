@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/services', () => ({
   MockAgendaRepository: class {
@@ -42,6 +42,10 @@ vi.mock('@/services', () => ({
 }))
 
 import App from './App'
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/')
+})
 
 describe('App', () => {
   it('renders the agenda shell', async () => {
@@ -93,5 +97,39 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'Filtros' }))
     expect(screen.getByRole('dialog', { name: 'Filtros' })).toBeInTheDocument()
+  })
+
+  it('restores agenda state from URL parameters', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+    const [year, month, day] = today.split('-')
+    const civil = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+    const offset = civil.getUTCDay() === 0 ? -6 : 1 - civil.getUTCDay()
+    civil.setUTCDate(civil.getUTCDate() + offset)
+    const week = civil.toISOString().slice(0, 10)
+    window.history.replaceState(null, '', `/?week=${week}&date=${today}&professional=carlos-oliveira&status=AWAITING_CONFIRMATION&search=Bruno`)
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Nome do paciente...')).toHaveValue('Bruno')
+    expect(screen.getByLabelText('Profissional')).toHaveValue('carlos-oliveira')
+    expect(screen.getByLabelText('Status')).toHaveValue('AWAITING_CONFIRMATION')
+  })
+
+  it('writes filter changes to the URL', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Agenda' })
+
+    await user.selectOptions(screen.getByLabelText('Profissional'), 'carlos-oliveira')
+    expect(new URLSearchParams(window.location.search).get('professional')).toBe('carlos-oliveira')
+
+    await user.type(screen.getByPlaceholderText('Nome do paciente...'), 'Bruno')
+    expect(new URLSearchParams(window.location.search).get('search')).toBe('Bruno')
   })
 })

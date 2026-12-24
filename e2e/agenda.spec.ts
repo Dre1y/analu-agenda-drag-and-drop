@@ -50,3 +50,23 @@ test('mobile navigation and filters panels open and close accessibly', async ({ 
   const bodyWidth = await page.evaluate(() => document.body.scrollWidth)
   expect(bodyWidth).toBeLessThanOrEqual(390)
 })
+
+test('restores URL state and supports browser history', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+
+  await page.getByLabel('Profissional').selectOption('carlos-oliveira')
+  await expect(page).toHaveURL(/professional=carlos-oliveira/)
+
+  await page.getByLabel('Status').selectOption('CONFIRMED')
+  await expect(page).toHaveURL(/status=CONFIRMED/)
+
+  await page.goBack()
+  await expect(page.getByLabel('Status')).toHaveValue('ALL')
+  await expect(page.getByLabel('Profissional')).toHaveValue('carlos-oliveira')
+
+  await page.goto('/?week=2026-12-21&date=2026-12-24&professional=carlos-oliveira&status=CONFIRMED&search=Bruno')
+  await expect(page.getByPlaceholder('Nome do paciente...')).toHaveValue('Bruno')
+  await expect(page.getByLabel('Profissional')).toHaveValue('carlos-oliveira')
+  await expect(page.getByLabel('Status')).toHaveValue('CONFIRMED')
+})
