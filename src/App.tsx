@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { MockAgendaRepository } from '@/services'
 import AppointmentActionMenu from '@/components/AppointmentActionMenu'
 import RescheduleModal from '@/components/RescheduleModal'
-import { AppointmentAction } from '@/domain/types'
+import CancelAppointmentDialog from '@/components/CancelAppointmentDialog'
+import { AppointmentAction, AppointmentStatus } from '@/domain/types'
 import type { Appointment, Professional } from '@/domain/types'
-import { AppointmentStatus } from '@/domain/types'
 import './App.css'
 
 const repository = new MockAgendaRepository({ latencyMs: 250 })
@@ -97,6 +97,9 @@ function App() {
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [rescheduleAppointment, setRescheduleAppointment] = useState<Appointment | null>(null)
+  const [cancelAppointment, setCancelAppointment] = useState<Appointment | null>(null)
+  const [cancelSubmitting, setCancelSubmitting] = useState(false)
+  const [cancelError, setCancelError] = useState('')
   const [feedback, setFeedback] = useState('')
 
   useEffect(() => {
@@ -142,6 +145,32 @@ function App() {
     const current = dateInBusinessZone()
     setWeekStart(startOfWeek(current))
     setSelectedDate(current)
+  }
+
+  async function updateStatus(appointment: Appointment, status: AppointmentStatus, successMessage: string) {
+    try {
+      const updated = await repository.updateAppointment(appointment.id, { status })
+      setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setFeedback(successMessage)
+    } catch (cause) {
+      setFeedback(cause instanceof Error ? cause.message : 'Não foi possível atualizar a consulta.')
+    }
+  }
+
+  async function confirmCancel() {
+    if (!cancelAppointment || cancelSubmitting) return
+    setCancelSubmitting(true)
+    setCancelError('')
+    try {
+      const updated = await repository.updateAppointment(cancelAppointment.id, { status: AppointmentStatus.CANCELED })
+      setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setCancelAppointment(null)
+      setFeedback('Consulta cancelada.')
+    } catch (cause) {
+      setCancelError(cause instanceof Error ? cause.message : 'Não foi possível cancelar a consulta.')
+    } finally {
+      setCancelSubmitting(false)
+    }
   }
 
   if (loading) return <main className="agenda-state">Carregando agenda…</main>
@@ -222,6 +251,19 @@ function App() {
                   onOpenChange={(open) => setOpenMenuId(open ? appointment.id : null)}
                   onAction={(action) => {
                     if (action === AppointmentAction.RESCHEDULE) setRescheduleAppointment(appointment)
+                    if (action === AppointmentAction.CANCEL) {
+                      setCancelError('')
+                      setCancelAppointment(appointment)
+                    }
+                    if (action === AppointmentAction.CONFIRM) {
+                      void updateStatus(appointment, AppointmentStatus.CONFIRMED, 'Consulta confirmada.')
+                    }
+                    if (action === AppointmentAction.COMPLETE) {
+                      void updateStatus(appointment, AppointmentStatus.COMPLETED, 'Consulta marcada como realizada.')
+                    }
+                    if (action === AppointmentAction.NO_SHOW) {
+                      void updateStatus(appointment, AppointmentStatus.NO_SHOW, 'Consulta marcada como não compareceu.')
+                    }
                   }}
                 />
               </article>
@@ -241,6 +283,18 @@ function App() {
             setRescheduleAppointment(null)
             setFeedback('Consulta remarcada com sucesso.')
           }}
+        />
+      )}
+      {cancelAppointment && (
+        <CancelAppointmentDialog
+          appointment={cancelAppointment}
+          professionals={professionals}
+          submitting={cancelSubmitting}
+          error={cancelError}
+          onClose={() => {
+            if (!cancelSubmitting) setCancelAppointment(null)
+          }}
+          onConfirm={() => void confirmCancel()}
         />
       )}
       <div className="feedback-region" role="status" aria-live="polite">{feedback}</div>
