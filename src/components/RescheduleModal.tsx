@@ -113,20 +113,31 @@ export default function RescheduleModal({
           <button type="button" aria-label="Fechar" onClick={close}>×</button>
         </header>
         <section className="appointment-summary">
-          <strong>{appointment.patientName}</strong>
-          <span>{professionals.find((item) => item.id === appointment.professionalId)?.name}</span>
-          <span>{civilDateFromInstant(appointment.scheduledAt)} às {new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(appointment.scheduledAt))}</span>
+          <div>
+            <small>Consulta atual</small>
+            <strong>{appointment.patientName}</strong>
+            <span>{professionals.find((item) => item.id === appointment.professionalId)?.name}</span>
+            <span>{civilDateFromInstant(appointment.scheduledAt)} · {new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(appointment.scheduledAt))}</span>
+          </div>
+          <div className="appointment-summary-new">
+            <small>Novo horário</small>
+            <strong>{appointment.patientName}</strong>
+            <span>{professionals.find((item) => item.id === professionalId)?.name}</span>
+            <span>{date ? `${date.split('-').reverse().join('/')} · ${time || '--:--'}` : 'Selecione data e horário'}</span>
+          </div>
         </section>
         <div className="reschedule-fields">
-          <label>Profissional
-            <select value={professionalId} onChange={(event) => setProfessionalId(event.target.value)}>
-              {professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.name}</option>)}
-            </select>
-          </label>
-          <label>Nova data
-            <input type="date" value={date} onChange={(event) => { setDate(event.target.value); setTime('') }} />
-          </label>
-          <fieldset>
+          <div className="reschedule-main-fields">
+            <label>Profissional
+              <select value={professionalId} onChange={(event) => setProfessionalId(event.target.value)}>
+                {professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.name}</option>)}
+              </select>
+            </label>
+            <label>Nova data
+              <input type="date" value={date} onChange={(event) => { setDate(event.target.value); setTime('') }} />
+            </label>
+          </div>
+          <fieldset className="reschedule-times">
             <legend>Horários disponíveis</legend>
             <div className="time-slots">
               {availableTimes.map((slot) => (

@@ -82,8 +82,14 @@ function normalize(value: string): string {
 
 function formatWeekRange(start: string): string {
   const end = civilAddDays(start, 6)
-  const formatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-  return `${formatter.format(parseCivilDate(start))} a ${formatter.format(parseCivilDate(end))}`
+  const startDate = parseCivilDate(start)
+  const endDate = parseCivilDate(end)
+  const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' })
+  if (startDate.getUTCMonth() === endDate.getUTCMonth() && startDate.getUTCFullYear() === endDate.getUTCFullYear()) {
+    return `${startDate.getUTCDate()} a ${endDate.getUTCDate()} de ${monthFormatter.format(startDate)} de ${endDate.getUTCFullYear()}`
+  }
+  const shortFormatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return `${shortFormatter.format(startDate)} a ${shortFormatter.format(endDate)} de ${endDate.getUTCFullYear()}`
 }
 
 function App() {
@@ -451,8 +457,15 @@ function App() {
                   }
                 }}
               >
-                <time>{businessTimeFromInstant(appointment.scheduledAt)}</time>
-                <div><strong>{appointment.patientName}</strong><small>{professional?.name}</small></div>
+                <span className="appointment-grip" aria-hidden="true">⠿</span>
+                <div className="appointment-time">
+                  <time>{businessTimeFromInstant(appointment.scheduledAt)}</time>
+                  <small>{appointment.duration} min</small>
+                </div>
+                <div className="appointment-patient">
+                  <strong>{appointment.patientName}</strong>
+                  <small>{professional?.name}{appointment.context ? ` · ${appointment.context}` : ''}</small>
+                </div>
                 <span className={`status status-${appointment.status.toLowerCase()}`}>{statusLabels[appointment.status]}</span>
                 <AppointmentActionMenu
                   appointment={appointment}

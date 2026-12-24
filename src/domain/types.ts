@@ -21,6 +21,7 @@ export interface Appointment {
   duration: number
   status: AppointmentStatus
   notes?: string
+  context?: string
 }
 
 export const AppointmentAction = {

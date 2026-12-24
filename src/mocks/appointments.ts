@@ -25,6 +25,7 @@ const dates = [
   '2026-12-28', '2026-12-29', '2026-12-30', '2027-01-04',
 ]
 const times = ['08:30', '10:00', '11:30', '14:00', '15:30', '17:00']
+const contexts = ['Primeira consulta', 'Retorno', 'Teleconsulta', 'Presencial', 'Acompanhamento']
 
 export const mockAppointments: Appointment[] = Array.from({ length: 36 }, (_, index) => {
   const date = dates[Math.floor(index / times.length)]
@@ -36,5 +37,6 @@ export const mockAppointments: Appointment[] = Array.from({ length: 36 }, (_, in
     scheduledAt: `${date}T${time}:00-03:00`,
     duration: index % 3 === 0 ? 30 : 60,
     status: statuses[index % statuses.length],
+    context: contexts[index % contexts.length],
   }
 })
