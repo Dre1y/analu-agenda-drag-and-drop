@@ -157,4 +157,13 @@ describe('App', () => {
     await user.type(screen.getByPlaceholderText('Nome do paciente...'), 'Bruno')
     expect(new URLSearchParams(window.location.search).get('search')).toBe('Bruno')
   })
+
+  it('shows an availability notice when another navigation section is clicked', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Agenda' })
+
+    await user.click(screen.getByRole('link', { name: 'Pacientes' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Pacientes ainda não está disponível nesta demonstração.')
+  })
 })

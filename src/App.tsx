@@ -223,6 +223,10 @@ function App() {
     requestAnimationFrame(() => mobileFiltersTriggerRef.current?.focus())
   }
 
+  function showUnavailableSection(section: string) {
+    setFeedback(`${section} ainda não está disponível nesta demonstração.`)
+  }
+
   function dragCanReschedule(appointment: Appointment): boolean {
     return getActionAvailability(appointment, AppointmentAction.RESCHEDULE, new Date()).enabled
   }
@@ -481,9 +485,9 @@ function App() {
         <a className="brand" href="/" aria-label="Analu, início"><span className="brand-mark" />analu</a>
         <nav aria-label="Navegação principal">
           <a className="nav-item active" href="#agenda" aria-current="page">Agenda</a>
-          <a className="nav-item" href="#pacientes">Pacientes</a>
-          <a className="nav-item" href="#profissionais">Profissionais</a>
-          <a className="nav-item" href="#configuracoes">Configurações</a>
+          <a className="nav-item" href="#pacientes" onClick={(event) => { event.preventDefault(); showUnavailableSection('Pacientes') }}>Pacientes</a>
+          <a className="nav-item" href="#profissionais" onClick={(event) => { event.preventDefault(); showUnavailableSection('Profissionais') }}>Profissionais</a>
+          <a className="nav-item" href="#configuracoes" onClick={(event) => { event.preventDefault(); showUnavailableSection('Configurações') }}>Configurações</a>
         </nav>
         <div className="profile"><span>CS</span><div><strong>Clínica Saúde Plena</strong><small>Recepção</small></div></div>
       </aside>
@@ -740,9 +744,9 @@ function App() {
             </div>
             <nav aria-label="Navegação principal mobile">
               <a className="nav-item active" href="#agenda" aria-current="page" onClick={closeMobileNavigation}>Agenda</a>
-              <a className="nav-item" href="#pacientes" onClick={closeMobileNavigation}>Pacientes</a>
-              <a className="nav-item" href="#profissionais" onClick={closeMobileNavigation}>Profissionais</a>
-              <a className="nav-item" href="#configuracoes" onClick={closeMobileNavigation}>Configurações</a>
+              <a className="nav-item" href="#pacientes" onClick={(event) => { event.preventDefault(); closeMobileNavigation(); showUnavailableSection('Pacientes') }}>Pacientes</a>
+              <a className="nav-item" href="#profissionais" onClick={(event) => { event.preventDefault(); closeMobileNavigation(); showUnavailableSection('Profissionais') }}>Profissionais</a>
+              <a className="nav-item" href="#configuracoes" onClick={(event) => { event.preventDefault(); closeMobileNavigation(); showUnavailableSection('Configurações') }}>Configurações</a>
             </nav>
           </div>
         </dialog>
