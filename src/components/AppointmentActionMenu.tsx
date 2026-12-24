@@ -77,6 +77,14 @@ export default function AppointmentActionMenu({
       const target = event.target as Node
       if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
         onOpenChange(false)
+        const element = target instanceof Element ? target : null
+        const isInteractiveOutside = element?.closest(
+          'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        )
+        if (!isInteractiveOutside) {
+          triggerRef.current?.focus()
+          requestAnimationFrame(() => triggerRef.current?.focus())
+        }
       }
     }
     window.addEventListener('resize', onResize)
@@ -132,11 +140,15 @@ export default function AppointmentActionMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? `appointment-menu-${appointment.id}` : undefined}
-        onClick={openMenu}
+        onClick={() => {
+          if (open) onOpenChange(false)
+          else openMenu()
+        }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
-            openMenu()
+            if (open) onOpenChange(false)
+            else openMenu()
           }
         }}
       >

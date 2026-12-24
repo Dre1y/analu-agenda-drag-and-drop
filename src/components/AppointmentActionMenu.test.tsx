@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -44,5 +44,43 @@ describe('AppointmentActionMenu', () => {
     expect(disabled).toHaveAttribute('aria-disabled', 'true')
     await userEvent.click(disabled)
     expect(onAction).not.toHaveBeenCalled()
+  })
+
+  it('closes on outside pointer down and returns focus to a non-interactive outside area', async () => {
+    const user = userEvent.setup()
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      return (
+        <>
+          <AppointmentActionMenu appointment={appointment} open={open} onOpenChange={setOpen} now={new Date('2026-04-16T12:00:00Z')} />
+          <h1>Área externa</h1>
+        </>
+      )
+    }
+    render(<Harness />)
+
+    const trigger = screen.getByRole('button', { name: /Ações para/ })
+    await user.click(screen.getByRole('heading', { name: 'Área externa' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('does not steal focus from an interactive outside control', async () => {
+    const user = userEvent.setup()
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      return (
+        <>
+          <AppointmentActionMenu appointment={appointment} open={open} onOpenChange={setOpen} now={new Date('2026-04-16T12:00:00Z')} />
+          <button type="button">Controle externo</button>
+        </>
+      )
+    }
+    render(<Harness />)
+
+    const outside = screen.getByRole('button', { name: 'Controle externo' })
+    await user.click(outside)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(outside).toHaveFocus()
   })
 })
