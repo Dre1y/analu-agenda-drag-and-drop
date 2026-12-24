@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MockAgendaRepository } from '@/services'
 import AppointmentActionMenu from '@/components/AppointmentActionMenu'
+import RescheduleModal from '@/components/RescheduleModal'
+import { AppointmentAction } from '@/domain/types'
 import type { Appointment, Professional } from '@/domain/types'
 import { AppointmentStatus } from '@/domain/types'
 import './App.css'
@@ -94,6 +96,8 @@ function App() {
   const [professionalFilter, setProfessionalFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+  const [rescheduleAppointment, setRescheduleAppointment] = useState<Appointment | null>(null)
+  const [feedback, setFeedback] = useState('')
 
   useEffect(() => {
     let active = true
@@ -216,12 +220,30 @@ function App() {
                   appointment={appointment}
                   open={openMenuId === appointment.id}
                   onOpenChange={(open) => setOpenMenuId(open ? appointment.id : null)}
+                  onAction={(action) => {
+                    if (action === AppointmentAction.RESCHEDULE) setRescheduleAppointment(appointment)
+                  }}
                 />
               </article>
             )
           })}
         </section>
       </main>
+      {rescheduleAppointment && (
+        <RescheduleModal
+          appointment={rescheduleAppointment}
+          appointments={appointments}
+          professionals={professionals}
+          repository={repository}
+          onClose={() => setRescheduleAppointment(null)}
+          onSuccess={(updated) => {
+            setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item))
+            setRescheduleAppointment(null)
+            setFeedback('Consulta remarcada com sucesso.')
+          }}
+        />
+      )}
+      <div className="feedback-region" role="status" aria-live="polite">{feedback}</div>
     </div>
   )
 }
