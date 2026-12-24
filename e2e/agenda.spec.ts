@@ -138,3 +138,29 @@ test('keyboard-only can navigate from trigger through enabled menu items', async
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
 })
+
+test('uses Sao Paulo civil date and time while browser timezone is Los Angeles', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+
+  const browserTimezone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+  expect(browserTimezone).toBe('America/Los_Angeles')
+
+  const businessToday = await page.evaluate(() => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date())
+    const value = (type: string) => parts.find((part) => part.type === type)?.value
+    return `${value('year')}-${value('month')}-${value('day')}`
+  })
+  await expect(page).toHaveURL(new RegExp(`date=${businessToday}`))
+
+  await page.getByRole('button', { name: 'Hoje' }).first().click()
+  await expect(page).toHaveURL(new RegExp(`date=${businessToday}`))
+
+  const firstTime = page.locator('.appointment time').first()
+  await expect(firstTime).toHaveText(/\d{2}:\d{2}/)
+})
