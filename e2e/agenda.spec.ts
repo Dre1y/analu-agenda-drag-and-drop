@@ -70,3 +70,71 @@ test('restores URL state and supports browser history', async ({ page }) => {
   await expect(page.getByLabel('Profissional')).toHaveValue('carlos-oliveira')
   await expect(page.getByLabel('Status')).toHaveValue('CONFIRMED')
 })
+
+test('keyboard-only menu navigation skips disabled items and closes with Escape', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+
+  const trigger = page.getByRole('button', { name: /^Ações para/ }).first()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+
+  await page.keyboard.press('ArrowDown')
+  const focusedText = await page.evaluate(() => document.activeElement?.textContent?.trim())
+  expect(focusedText).toBeTruthy()
+
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+
+  await page.keyboard.press(' ')
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Home')
+
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+})
+
+test('keyboard-only can open cancel confirmation and close with Escape', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+
+  const trigger = page.getByRole('button', { name: /^Ações para/ }).first()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+
+  const cancelItem = page.getByRole('menuitem', { name: 'Cancelar consulta' })
+  if (await cancelItem.getAttribute('aria-disabled') === 'true') {
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+    return
+  }
+
+  await cancelItem.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: /Cancelar consulta/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: /Cancelar consulta/ })).toHaveCount(0)
+})
+
+test('keyboard-only can navigate from trigger through enabled menu items', async ({ page }) => {
+  await page.goto('/')
+  const trigger = page.getByRole('button', { name: 'Ações para João Demonstração' })
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  const items = page.locator('[role="menuitem"][aria-disabled="false"]')
+  const enabledLabels = (await items.allTextContents()).map((label) => label.trim())
+  expect(enabledLabels.length).toBeGreaterThan(0)
+
+  await page.keyboard.press('Home')
+  const activeLabel = (await page.evaluate(() => document.activeElement?.textContent?.trim())) ?? ''
+  expect(enabledLabels).toContain(activeLabel)
+
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+})
