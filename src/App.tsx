@@ -28,6 +28,8 @@ const statusOptions = [
   [AppointmentStatus.NO_SHOW, 'Não compareceu'],
 ] as const
 
+const calendarTimes = ['08:30', '10:00', '11:30', '14:00', '15:30', '17:00']
+
 function dateInBusinessZone(date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -151,6 +153,7 @@ function App() {
   const [dragOverDate, setDragOverDate] = useState<string | null>(null)
   const [draggingInvalid, setDraggingInvalid] = useState(false)
   const [dragSubmittingId, setDragSubmittingId] = useState<string | null>(null)
+  const [calendarView, setCalendarView] = useState(false)
   const [mutatingIds, setMutatingIds] = useState<Set<string>>(new Set())
   const mobileNavigationRef = useRef<HTMLDialogElement>(null)
   const mobileFiltersRef = useRef<HTMLDialogElement>(null)
@@ -298,6 +301,19 @@ function App() {
       appointment.professionalId,
       scheduledAtForDay(appointment, date),
     )
+  }
+
+  function scheduledAtForSlot(date: string, time: string): string {
+    return `${date}T${time}:00-03:00`
+  }
+
+  function dropOnCalendarSlot(event: DragEvent<HTMLDivElement>, date: string, time: string) {
+    event.preventDefault()
+    const source = appointments.find((item) =>
+      item.id === (event.dataTransfer.getData('text/plain') || draggedAppointmentId),
+    )
+    if (!source) return
+    void moveAppointment(source, source.professionalId, scheduledAtForSlot(date, time))
   }
 
   useEffect(() => {
@@ -502,9 +518,71 @@ function App() {
           <label><span>Buscar paciente</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nome do paciente..." /></label>
           <label><span>Profissional</span><select value={professionalFilter} onChange={(event) => setProfessionalFilter(event.target.value)}><option value="ALL">Todos</option>{professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.name}</option>)}</select></label>
           <label><span>Status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <div className="agenda-view-toggle" aria-label="Visualização da agenda">
+            <button type="button" aria-pressed={!calendarView} onClick={() => setCalendarView(false)}>Lista</button>
+            <button type="button" aria-pressed={calendarView} onClick={() => setCalendarView(true)}>Calendário</button>
+          </div>
         </section>
 
-        <section className="appointments" aria-labelledby="selected-day-title">
+        {calendarView && (
+          <section className="weekly-calendar" aria-label="Calendário semanal">
+            <div className="calendar-header">
+              <div />
+              {days.map((day) => (
+                <strong key={day}>
+                  {new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' }).format(parseCivilDate(day))}
+                  {' '}
+                  {parseCivilDate(day).getUTCDate()}
+                </strong>
+              ))}
+            </div>
+            {calendarTimes.map((time) => (
+              <div className="calendar-row" key={time}>
+                <time>{time}</time>
+                {days.map((day) => {
+                  const slotAppointments = appointments.filter((appointment) =>
+                    businessDateFromInstant(appointment.scheduledAt) === day
+                    && businessTimeFromInstant(appointment.scheduledAt) === time
+                    && (professionalFilter === 'ALL' || appointment.professionalId === professionalFilter)
+                    && (statusFilter === 'ALL' || appointment.status === statusFilter)
+                    && normalize(appointment.patientName).includes(normalize(search)),
+                  )
+                  return (
+                    <div
+                      className="calendar-slot"
+                      key={`${day}-${time}`}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => dropOnCalendarSlot(event, day, time)}
+                    >
+                      {slotAppointments.map((appointment) => (
+                        <article
+                          className="calendar-appointment"
+                          key={appointment.id}
+                          draggable={dragCanReschedule(appointment)}
+                          onDragStart={(event) => {
+                            if (!dragCanReschedule(appointment)) {
+                              event.preventDefault()
+                              return
+                            }
+                            event.dataTransfer.setData('text/plain', appointment.id)
+                            event.dataTransfer.effectAllowed = 'move'
+                            setDraggedAppointmentId(appointment.id)
+                          }}
+                          onDragEnd={finishDrag}
+                        >
+                          <strong>{appointment.patientName}</strong>
+                          <small>{professionals.find((item) => item.id === appointment.professionalId)?.name}</small>
+                        </article>
+                      ))}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </section>
+        )}
+
+        <section className={`appointments ${calendarView ? 'calendar-hidden' : ''}`} aria-labelledby="selected-day-title">
           <h2 id="selected-day-title">
             {new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(parseCivilDate(selectedDate))}
             <small>{visibleAppointments.length} {visibleAppointments.length === 1 ? 'consulta' : 'consultas'}</small>

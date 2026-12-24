@@ -164,3 +164,15 @@ test('uses Sao Paulo civil date and time while browser timezone is Los Angeles',
   const firstTime = page.locator('.appointment time').first()
   await expect(firstTime).toHaveText(/\d{2}:\d{2}/)
 })
+
+test('switches to the weekly calendar view', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Calendário', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Calendário semanal' })).toBeVisible()
+  await expect(page.locator('.calendar-slot')).toHaveCount(42)
+
+  await page.getByRole('button', { name: 'Lista', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Calendário semanal' })).toHaveCount(0)
+})
