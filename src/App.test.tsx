@@ -54,4 +54,21 @@ describe('App', () => {
     await user.selectOptions(screen.getByLabelText('Profissional'), 'carlos-oliveira')
     expect(screen.queryByText('Alice Fictícia')).not.toBeInTheDocument()
   })
+
+  it('distinguishes search, filter and empty-day states', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await screen.findByText('Alice Fictícia')
+    await user.type(screen.getByPlaceholderText('Nome do paciente...'), 'ninguém')
+    expect(screen.getByRole('heading', { name: 'Busca sem resultados' })).toBeInTheDocument()
+
+    await user.clear(screen.getByPlaceholderText('Nome do paciente...'))
+    await user.selectOptions(screen.getByLabelText('Profissional'), 'carlos-oliveira')
+    expect(screen.getByRole('heading', { name: 'Filtros sem resultados' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Limpar filtros/i }))
+    await user.click(screen.getAllByRole('button', { name: /seg/i })[0])
+    expect(screen.getByRole('heading', { name: 'Dia sem consultas' })).toBeInTheDocument()
+  })
 })

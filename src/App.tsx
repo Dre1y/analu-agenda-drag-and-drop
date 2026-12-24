@@ -119,6 +119,18 @@ function App() {
     return () => { active = false }
   }, [])
 
+  function retryLoad() {
+    setLoading(true)
+    setError('')
+    Promise.all([repository.listAppointments(), repository.listProfessionals()])
+      .then(([items, people]) => {
+        setAppointments(items)
+        setProfessionals(people)
+      })
+      .catch(() => setError('Não foi possível carregar a agenda.'))
+      .finally(() => setLoading(false))
+  }
+
   const appointmentsByDate = useMemo(() => {
     const map = new Map<string, Appointment[]>()
     appointments.forEach((appointment) => {
@@ -173,11 +185,19 @@ function App() {
     }
   }
 
-  if (loading) return <main className="agenda-state">Carregando agenda…</main>
+  if (loading) return (
+    <main className="agenda-loading" aria-busy="true" aria-label="Carregando agenda">
+      <div className="skeleton skeleton-title" />
+      <div className="skeleton-week">{Array.from({ length: 7 }, (_, index) => <div className="skeleton skeleton-day" key={index} />)}</div>
+      <div className="skeleton-filters">{Array.from({ length: 3 }, (_, index) => <div className="skeleton" key={index} />)}</div>
+      <div className="skeleton-list">{Array.from({ length: 5 }, (_, index) => <div className="skeleton skeleton-row" key={index} />)}</div>
+    </main>
+  )
   if (error) return (
-    <main className="agenda-state">
+    <main className="agenda-state" role="alert">
+      <h1>Não foi possível carregar a agenda</h1>
       <p>{error}</p>
-      <button type="button" onClick={() => window.location.reload()}>Tentar novamente</button>
+      <button type="button" onClick={retryLoad}>Tentar novamente</button>
     </main>
   )
 
@@ -236,8 +256,24 @@ function App() {
             {new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(parseCivilDate(selectedDate))}
             <small>{visibleAppointments.length} {visibleAppointments.length === 1 ? 'consulta' : 'consultas'}</small>
           </h2>
-          {visibleAppointments.length === 0 ? (
-            <p className="empty">Nenhuma consulta encontrada para os filtros selecionados.</p>
+          {appointmentsByDate.get(selectedDate)?.length === 0 || !appointmentsByDate.get(selectedDate) ? (
+            <div className="empty-state">
+              <h3>Dia sem consultas</h3>
+              <p>Não há atendimentos agendados para este dia.</p>
+              <button type="button" onClick={goToday}>Voltar para hoje</button>
+            </div>
+          ) : visibleAppointments.length === 0 && search ? (
+            <div className="empty-state">
+              <h3>Busca sem resultados</h3>
+              <p>Nenhum paciente corresponde à busca atual.</p>
+              <button type="button" onClick={() => setSearch('')}>Limpar busca</button>
+            </div>
+          ) : visibleAppointments.length === 0 ? (
+            <div className="empty-state">
+              <h3>Filtros sem resultados</h3>
+              <p>Nenhuma consulta corresponde aos filtros selecionados.</p>
+              <button type="button" onClick={() => { setProfessionalFilter('ALL'); setStatusFilter('ALL') }}>Limpar filtros</button>
+            </div>
           ) : visibleAppointments.map((appointment) => {
             const professional = professionals.find((item) => item.id === appointment.professionalId)
             return (

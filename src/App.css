@@ -45,6 +45,20 @@
 .status-no_show { background: #eceaec; }
 .empty { background: #fff; border: 1px solid #dedcd8; padding: 28px; text-align: center; color: #76757a; }
 .agenda-state { min-height: 100vh; display: grid; place-content: center; text-align: center; gap: 12px; }
+.agenda-loading { min-height: 100vh; padding: 34px 44px; background: #f6f6f6; }
+.skeleton { background: linear-gradient(90deg,#ebeae7 25%,#f5f4f2 50%,#ebeae7 75%); background-size: 200% 100%; animation: skeleton-pulse 1.2s infinite; border-radius: 8px; }
+.skeleton-title { width: 220px; height: 38px; margin-bottom: 28px; }
+.skeleton-week { display: grid; grid-template-columns: repeat(7,1fr); gap: 10px; }
+.skeleton-day { height: 88px; }
+.skeleton-filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; margin-top: 24px; }
+.skeleton-filters .skeleton { height: 40px; }
+.skeleton-list { display: grid; gap: 8px; margin-top: 28px; }
+.skeleton-row { height: 70px; }
+@keyframes skeleton-pulse { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.empty-state { background: #fff; border: 1px solid #dedcd8; border-radius: 8px; padding: 28px; text-align: center; }
+.empty-state h3 { margin: 0 0 6px; }
+.empty-state p { color: #76757a; margin-top: 0; }
+.empty-state button { min-height: 36px; border: 1px solid #dedcd8; border-radius: 7px; background: #fff; padding: 0 12px; }
 .reschedule-dialog { width: min(560px, calc(100vw - 32px)); border: 1px solid #dedcd8; border-radius: 12px; padding: 0; color: var(--color-text); }
 .reschedule-dialog::backdrop { background: rgba(29,28,32,.35); }
 .reschedule-dialog form { padding: 24px; display: grid; gap: 18px; }
@@ -93,4 +107,7 @@
   .appointment > button { display: none; }
   .reschedule-dialog form { padding: 18px; }
   .time-slots { grid-template-columns: repeat(2, 1fr); }
+  .agenda-loading { padding: 24px 16px; }
+  .skeleton-week { grid-template-columns: repeat(7,84px); overflow-x: auto; }
+  .skeleton-filters { grid-template-columns: 1fr; }
 }
