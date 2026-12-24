@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { DragEvent } from 'react'
 import { MockAgendaRepository } from '@/services'
 import AppointmentActionMenu from '@/components/AppointmentActionMenu'
 import RescheduleModal from '@/components/RescheduleModal'
 import CancelAppointmentDialog from '@/components/CancelAppointmentDialog'
 import { AppointmentAction, AppointmentStatus } from '@/domain/types'
+import { getActionAvailability } from '@/domain/actions'
 import type { Appointment, Professional } from '@/domain/types'
 import './App.css'
 
@@ -103,6 +105,10 @@ function App() {
   const [feedback, setFeedback] = useState('')
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const [draggedAppointmentId, setDraggedAppointmentId] = useState<string | null>(null)
+  const [dragOverDate, setDragOverDate] = useState<string | null>(null)
+  const [draggingInvalid, setDraggingInvalid] = useState(false)
+  const [dragSubmittingId, setDragSubmittingId] = useState<string | null>(null)
   const mobileNavigationRef = useRef<HTMLDialogElement>(null)
   const mobileFiltersRef = useRef<HTMLDialogElement>(null)
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null)
@@ -126,6 +132,88 @@ function App() {
     mobileFiltersRef.current?.close()
     setMobileFiltersOpen(false)
     requestAnimationFrame(() => mobileFiltersTriggerRef.current?.focus())
+  }
+
+  function dragCanReschedule(appointment: Appointment): boolean {
+    return getActionAvailability(appointment, AppointmentAction.RESCHEDULE, new Date()).enabled
+  }
+
+  function finishDrag() {
+    setDraggedAppointmentId(null)
+    setDragOverDate(null)
+    setDraggingInvalid(false)
+  }
+
+  function destinationConflict(appointment: Appointment, professionalId: string, scheduledAt: string): boolean {
+    return appointments.some((item) =>
+      item.id !== appointment.id
+      && item.professionalId === professionalId
+      && Date.parse(item.scheduledAt) === Date.parse(scheduledAt),
+    )
+  }
+
+  async function moveAppointment(
+    appointment: Appointment,
+    professionalId: string,
+    scheduledAt: string,
+  ) {
+    if (dragSubmittingId) return
+    if (!dragCanReschedule(appointment)) {
+      setFeedback('Esta consulta não pode ser remarcada.')
+      finishDrag()
+      return
+    }
+    if (destinationConflict(appointment, professionalId, scheduledAt)) {
+      setFeedback('O profissional já possui uma consulta neste horário.')
+      finishDrag()
+      return
+    }
+
+    setDragSubmittingId(appointment.id)
+    setAppointments((current) => current.map((item) =>
+      item.id === appointment.id ? { ...item, professionalId, scheduledAt } : item,
+    ))
+    try {
+      const updated = await repository.updateAppointment(appointment.id, { professionalId, scheduledAt })
+      setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setFeedback('Consulta remarcada por arrastar e soltar.')
+    } catch (cause) {
+      setAppointments((current) => current.map((item) => item.id === appointment.id ? appointment : item))
+      setFeedback(cause instanceof Error ? cause.message : 'Não foi possível remarcar a consulta.')
+    } finally {
+      setDragSubmittingId(null)
+      finishDrag()
+    }
+  }
+
+  function scheduledAtForDay(appointment: Appointment, date: string): string {
+    return `${date}T${businessTimeFromInstant(appointment.scheduledAt)}:00-03:00`
+  }
+
+  function handleDayDragOver(event: DragEvent<HTMLButtonElement>, date: string) {
+    event.preventDefault()
+    setDragOverDate(date)
+    const appointment = appointments.find((item) => item.id === draggedAppointmentId)
+    if (!appointment) return
+    const scheduledAt = scheduledAtForDay(appointment, date)
+    setDraggingInvalid(
+      !dragCanReschedule(appointment)
+      || destinationConflict(appointment, appointment.professionalId, scheduledAt),
+    )
+  }
+
+  function handleDayDrop(event: DragEvent<HTMLButtonElement>, date: string) {
+    event.preventDefault()
+    const appointment = appointments.find((item) => item.id === (event.dataTransfer.getData('text/plain') || draggedAppointmentId))
+    if (!appointment) {
+      finishDrag()
+      return
+    }
+    void moveAppointment(
+      appointment,
+      appointment.professionalId,
+      scheduledAtForDay(appointment, date),
+    )
   }
 
   useEffect(() => {
@@ -282,9 +370,12 @@ function App() {
               <button
                 type="button"
                 key={day}
-                className={`day-card ${selectedDate === day ? 'selected' : ''}`}
+                className={`day-card ${selectedDate === day ? 'selected' : ''} ${dragOverDate === day ? (draggingInvalid ? 'drop-invalid' : 'drop-valid') : ''}`}
                 onClick={() => setSelectedDate(day)}
                 aria-pressed={selectedDate === day}
+                onDragOver={(event) => handleDayDragOver(event, day)}
+                onDragLeave={() => setDragOverDate(null)}
+                onDrop={(event) => handleDayDrop(event, day)}
               >
                 <span>{new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' }).format(date).replace('.', '')}</span>
                 <strong>{date.getUTCDate()}</strong>
@@ -326,7 +417,40 @@ function App() {
           ) : visibleAppointments.map((appointment) => {
             const professional = professionals.find((item) => item.id === appointment.professionalId)
             return (
-              <article className="appointment" key={appointment.id}>
+              <article
+                className={`appointment ${draggedAppointmentId === appointment.id ? 'dragging' : ''}`}
+                key={appointment.id}
+                draggable={dragCanReschedule(appointment)}
+                onDragStart={(event) => {
+                  if (!dragCanReschedule(appointment)) {
+                    event.preventDefault()
+                    return
+                  }
+                  event.dataTransfer.setData('text/plain', appointment.id)
+                  event.dataTransfer.effectAllowed = 'move'
+                  setDraggedAppointmentId(appointment.id)
+                }}
+                onDragEnd={finishDrag}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  setDragOverDate(businessDateFromInstant(appointment.scheduledAt))
+                  setDraggingInvalid(destinationConflict(
+                    appointments.find((item) => item.id === draggedAppointmentId) ?? appointment,
+                    appointment.professionalId,
+                    appointment.scheduledAt,
+                  ))
+                }}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  const source = appointments.find((item) =>
+                    item.id === (event.dataTransfer.getData('text/plain') || draggedAppointmentId),
+                  )
+                  if (source) {
+                    void moveAppointment(source, appointment.professionalId, appointment.scheduledAt)
+                  }
+                }}
+              >
                 <time>{businessTimeFromInstant(appointment.scheduledAt)}</time>
                 <div><strong>{appointment.patientName}</strong><small>{professional?.name}</small></div>
                 <span className={`status status-${appointment.status.toLowerCase()}`}>{statusLabels[appointment.status]}</span>

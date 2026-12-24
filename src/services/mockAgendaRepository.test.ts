@@ -48,4 +48,22 @@ describe('MockAgendaRepository', () => {
     const resetAppointment = (await repository.listAppointments()).find((item) => item.id === appointment.id)!
     expect(resetAppointment.status).toBe(appointment.status)
   })
+
+  it('rejects rescheduling to an occupied professional slot', async () => {
+    const repository = new MockAgendaRepository({ latencyMs: 0 })
+    const source = mockAppointments.find((appointment) =>
+      appointment.status !== AppointmentStatus.CANCELED
+      && appointment.status !== AppointmentStatus.COMPLETED,
+    )!
+    const destination = mockAppointments.find((appointment) =>
+      appointment.id !== source.id
+      && appointment.professionalId === source.professionalId
+      && appointment.scheduledAt !== source.scheduledAt,
+    )!
+
+    await expect(repository.updateAppointment(source.id, {
+      professionalId: destination.professionalId,
+      scheduledAt: destination.scheduledAt,
+    })).rejects.toThrow('O profissional já possui uma consulta neste horário.')
+  })
 })

@@ -76,6 +76,17 @@ export class MockAgendaRepository implements AgendaRepository {
       throw new Error('Atualização não possui uma ação válida.')
     }
 
+    if (action === AppointmentAction.RESCHEDULE) {
+      const conflict = this.appointments.some((appointment) =>
+        appointment.id !== id
+        && appointment.professionalId === next.professionalId
+        && Date.parse(appointment.scheduledAt) === Date.parse(next.scheduledAt),
+      )
+      if (conflict) {
+        throw new Error('O profissional já possui uma consulta neste horário.')
+      }
+    }
+
     this.appointments = this.appointments.map((appointment) =>
       appointment.id === id ? next : appointment,
     )
