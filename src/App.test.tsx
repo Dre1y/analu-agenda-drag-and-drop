@@ -5,12 +5,20 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/services', () => ({
   MockAgendaRepository: class {
     async listAppointments() {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(new Date())
+      const part = (type: string) => parts.find((item) => item.type === type)?.value
+      const today = `${part('year')}-${part('month')}-${part('day')}`
       return [
         {
           id: 'appointment-1',
           patientName: 'Alice Fictícia',
           professionalId: 'ana-martins',
-          scheduledAt: '2026-12-23T10:00:00-03:00',
+          scheduledAt: `${today}T10:00:00-03:00`,
           duration: 60,
           status: 'CONFIRMED',
         },
@@ -18,7 +26,7 @@ vi.mock('@/services', () => ({
           id: 'appointment-2',
           patientName: 'Bruno Exemplo',
           professionalId: 'carlos-oliveira',
-          scheduledAt: '2026-12-24T10:00:00-03:00',
+          scheduledAt: `${today}T11:00:00-03:00`,
           duration: 60,
           status: 'AWAITING_CONFIRMATION',
         },
@@ -65,10 +73,25 @@ describe('App', () => {
 
     await user.clear(screen.getByPlaceholderText('Nome do paciente...'))
     await user.selectOptions(screen.getByLabelText('Profissional'), 'carlos-oliveira')
+    expect(screen.getByText('Bruno Exemplo')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Status'), 'CANCELED')
     expect(screen.getByRole('heading', { name: 'Filtros sem resultados' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Limpar filtros/i }))
     await user.click(screen.getAllByRole('button', { name: /seg/i })[0])
     expect(screen.getByRole('heading', { name: 'Dia sem consultas' })).toBeInTheDocument()
+  })
+
+  it('opens mobile navigation and filters panels', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await screen.findByRole('heading', { name: 'Agenda' })
+    await user.click(screen.getByRole('button', { name: 'Abrir navegação' }))
+    expect(screen.getByRole('dialog', { name: 'Navegação principal' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Fechar navegação' }))
+
+    await user.click(screen.getByRole('button', { name: 'Filtros' }))
+    expect(screen.getByRole('dialog', { name: 'Filtros' })).toBeInTheDocument()
   })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MockAgendaRepository } from '@/services'
 import AppointmentActionMenu from '@/components/AppointmentActionMenu'
 import RescheduleModal from '@/components/RescheduleModal'
@@ -101,6 +101,32 @@ function App() {
   const [cancelSubmitting, setCancelSubmitting] = useState(false)
   const [cancelError, setCancelError] = useState('')
   const [feedback, setFeedback] = useState('')
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const mobileNavigationRef = useRef<HTMLDialogElement>(null)
+  const mobileFiltersRef = useRef<HTMLDialogElement>(null)
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null)
+  const mobileFiltersTriggerRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (mobileNavigationOpen) mobileNavigationRef.current?.showModal()
+  }, [mobileNavigationOpen])
+
+  useEffect(() => {
+    if (mobileFiltersOpen) mobileFiltersRef.current?.showModal()
+  }, [mobileFiltersOpen])
+
+  function closeMobileNavigation() {
+    mobileNavigationRef.current?.close()
+    setMobileNavigationOpen(false)
+    requestAnimationFrame(() => mobileMenuTriggerRef.current?.focus())
+  }
+
+  function closeMobileFilters() {
+    mobileFiltersRef.current?.close()
+    setMobileFiltersOpen(false)
+    requestAnimationFrame(() => mobileFiltersTriggerRef.current?.focus())
+  }
 
   useEffect(() => {
     let active = true
@@ -203,6 +229,29 @@ function App() {
 
   return (
     <div className="app-shell">
+      <header className="mobile-header">
+        <button
+          ref={mobileMenuTriggerRef}
+          type="button"
+          className="mobile-menu-trigger"
+          aria-label="Abrir navegação"
+          aria-expanded={mobileNavigationOpen}
+          onClick={() => setMobileNavigationOpen(true)}
+        >
+          ☰
+        </button>
+        <a className="mobile-brand" href="/" aria-label="Analu, início"><span className="brand-mark" />Agenda</a>
+        <button type="button" onClick={goToday}>Hoje</button>
+        <button
+          ref={mobileFiltersTriggerRef}
+          type="button"
+          onClick={() => setMobileFiltersOpen(true)}
+          aria-expanded={mobileFiltersOpen}
+        >
+          Filtros
+        </button>
+      </header>
+
       <aside className="sidebar">
         <a className="brand" href="/" aria-label="Analu, início"><span className="brand-mark" />analu</a>
         <nav aria-label="Navegação principal">
@@ -334,6 +383,73 @@ function App() {
         />
       )}
       <div className="feedback-region" role="status" aria-live="polite">{feedback}</div>
+
+      {mobileNavigationOpen && (
+        <dialog
+          ref={mobileNavigationRef}
+          className="mobile-navigation-dialog"
+          aria-label="Navegação principal"
+          onCancel={(event) => {
+            event.preventDefault()
+            closeMobileNavigation()
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeMobileNavigation()
+          }}
+        >
+          <div className="mobile-navigation-content">
+            <div className="mobile-navigation-heading">
+              <strong>analu</strong>
+              <button type="button" aria-label="Fechar navegação" onClick={closeMobileNavigation}>×</button>
+            </div>
+            <nav aria-label="Navegação principal mobile">
+              <a className="nav-item active" href="#agenda" aria-current="page" onClick={closeMobileNavigation}>Agenda</a>
+              <a className="nav-item" href="#pacientes" onClick={closeMobileNavigation}>Pacientes</a>
+              <a className="nav-item" href="#profissionais" onClick={closeMobileNavigation}>Profissionais</a>
+              <a className="nav-item" href="#configuracoes" onClick={closeMobileNavigation}>Configurações</a>
+            </nav>
+          </div>
+        </dialog>
+      )}
+
+      {mobileFiltersOpen && (
+        <dialog
+          ref={mobileFiltersRef}
+          className="mobile-filter-dialog"
+          aria-labelledby="mobile-filter-title"
+          onCancel={(event) => {
+            event.preventDefault()
+            closeMobileFilters()
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeMobileFilters()
+          }}
+        >
+          <div className="mobile-filter-content">
+            <header>
+              <h2 id="mobile-filter-title">Filtros</h2>
+              <button type="button" aria-label="Fechar filtros" onClick={closeMobileFilters}>×</button>
+            </header>
+            <label>
+              <span>Profissional</span>
+              <select value={professionalFilter} onChange={(event) => setProfessionalFilter(event.target.value)}>
+                <option value="ALL">Todos</option>
+                {professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.name}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>Status</span>
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                {statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <footer>
+              <button type="button" onClick={() => { setProfessionalFilter('ALL'); setStatusFilter('ALL') }}>Limpar</button>
+              <button type="button" onClick={closeMobileFilters}>Aplicar</button>
+            </footer>
+          </div>
+        </dialog>
+      )}
     </div>
   )
 }
