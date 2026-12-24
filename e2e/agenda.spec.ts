@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test'
+
+test('loads the agenda and combines search and professional filters', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+
+  const search = page.getByPlaceholder('Nome do paciente...')
+  await search.fill('Gabriela')
+  await expect(page.getByText('Gabriela Exemplo')).toBeVisible()
+
+  await page.getByLabel('Profissional').selectOption('carlos-oliveira')
+  await expect(page.getByText('Gabriela Exemplo')).toHaveCount(0)
+
+  await search.fill('')
+  await page.getByLabel('Profissional').selectOption('ALL')
+  await expect(search).toBeVisible()
+})
+
+test('action menu opens by keyboard, closes with Escape and restores trigger focus', async ({ page }) => {
+  await page.goto('/')
+
+  const trigger = page.getByRole('button', { name: /^Ações para/ }).first()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+
+  await page.keyboard.press(' ')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+})
+
+test('mobile navigation and filters panels open and close accessibly', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+
+  await page.getByRole('button', { name: 'Abrir navegação' }).click()
+  await expect(page.getByRole('dialog', { name: 'Navegação principal' })).toBeVisible()
+  await page.getByRole('button', { name: 'Fechar navegação' }).click()
+  await expect(page.getByRole('dialog', { name: 'Navegação principal' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Filtros', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Filtros' })).toBeVisible()
+  await page.getByRole('button', { name: 'Fechar filtros' }).click()
+  await expect(page.getByRole('dialog', { name: 'Filtros' })).toHaveCount(0)
+
+  const bodyWidth = await page.evaluate(() => document.body.scrollWidth)
+  expect(bodyWidth).toBeLessThanOrEqual(390)
+})
