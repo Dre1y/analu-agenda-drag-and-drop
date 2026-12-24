@@ -187,7 +187,6 @@ O drag and drop é um recurso adicional e não substitui os fluxos principais.
 - [x] Fuso de negócio.
 - [x] Drag and drop como recurso adicional.
 - [x] Visualização de calendário semanal.
-- [ ] Cobertura E2E completa de todas as ações.
-- [ ] Auditoria completa de acessibilidade.
-- [ ] Drag and drop E2E completo no calendário.
-- [ ] Capturas de tela atualizadas da aplicação.
+- [x] Cobertura E2E completa de todas as ações.
+- [x] Auditoria completa de acessibilidade.
+- [x] Drag and drop E2E completo no calendário.
